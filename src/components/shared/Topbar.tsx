@@ -6,7 +6,7 @@ export default function Topbar() {
   const { user } = useUserContext();
   return (
     <header className="vibora-topbar">
-      <Link href="/" className="mobile-logo">
+      <Link href="/feed" className="mobile-logo">
         <img
           src="/assets/images/vibora-logo.svg"
           alt="Vibora"

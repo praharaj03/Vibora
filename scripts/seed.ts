@@ -6,6 +6,8 @@ import {
   type PostRow,
   type MediaRow,
 } from "../src/lib/server/social.ts";
+import { demoBios, demoPosts } from "./demo-data.ts";
+const refreshDemo = process.argv.includes("--refresh-demo");
 if (!process.env.MONGODB_URI)
   throw new Error("Set MONGODB_URI before seeding.");
 const client = new MongoClient(process.env.MONGODB_URI, {
@@ -72,108 +74,6 @@ const names = [
   "Noor Qureshi",
   "Shaurya Lal",
 ];
-const themes = [
-  {
-    tag: "outdoors",
-    location: "Manali, India",
-    image: "photo-1464822759023-fed622ff2c3b",
-    bio: "Chasing quiet trails and big skies.",
-    captions: [
-      "Took the long way home. The view made a pretty good case for getting lost more often.",
-      "A cold morning, a warm flask, and absolutely nowhere else to be. What is your favourite trail?",
-    ],
-  },
-  {
-    tag: "coffee",
-    location: "Bengaluru, India",
-    image: "photo-1442512595331-e89e73853f31",
-    bio: "Coffee, slow mornings, and little discoveries.",
-    captions: [
-      "A small ritual that makes a big difference. Morning coffee with the phone on silent.",
-      "Found a little cafe with mismatched chairs and the best playlist. Keeping this corner of the city close.",
-    ],
-  },
-  {
-    tag: "architecture",
-    location: "Jaipur, India",
-    image: "photo-1511818966892-d7d671e672a2",
-    bio: "Looking up. Collecting shapes, light, and stories.",
-    captions: [
-      "Some buildings tell their stories without saying a word. Spent an hour noticing the details.",
-      "Today's reminder to look up from the pavement. There is a whole gallery above our heads.",
-    ],
-  },
-  {
-    tag: "travel",
-    location: "Goa, India",
-    image: "photo-1507525428034-b723cf961d3e",
-    bio: "One train ticket away from a new story.",
-    captions: [
-      "The ocean has a way of making a busy week feel very small. A little reset before Monday.",
-      "No itinerary today. Just walking until something interesting asks us to stop.",
-    ],
-  },
-  {
-    tag: "food",
-    location: "Mumbai, India",
-    image: "photo-1540189549336-e6e99c3679fe",
-    bio: "Trying recipes. Sharing the good ones.",
-    captions: [
-      "Made lunch from whatever was in the fridge and accidentally found a new favourite.",
-      "Sunday cooking is my kind of therapy. What is the one dish you make without looking at a recipe?",
-    ],
-  },
-  {
-    tag: "creative",
-    location: "Pune, India",
-    image: "photo-1513364776144-60967b0f800f",
-    bio: "A sketchbook, a curious mind, and a lot of colour.",
-    captions: [
-      "Twenty minutes of making something just for the fun of it. No brief, no deadline, no undo button.",
-      "Trying to get comfortable with unfinished things. A page from today's sketchbook.",
-    ],
-  },
-  {
-    tag: "nature",
-    location: "Coorg, India",
-    image: "photo-1441974231531-c6227db76b6e",
-    bio: "Finding a little green in every day.",
-    captions: [
-      "The forest after the rain smells like a fresh start. Keeping this moment for later.",
-      "A reminder to slow down, breathe a little deeper, and notice what is growing around us.",
-    ],
-  },
-  {
-    tag: "citylife",
-    location: "Delhi, India",
-    image: "photo-1519608487953-e999c86e7455",
-    bio: "City walks and everyday observations.",
-    captions: [
-      "Same city, different hour, completely different story. Evening walks never disappoint.",
-      "A few moments from the walk between work and home. Ordinary days have their own kind of magic.",
-    ],
-  },
-  {
-    tag: "weekend",
-    location: "Rishikesh, India",
-    image: "photo-1470770841072-f978cf4d019e",
-    bio: "Making room for the things that matter.",
-    captions: [
-      "Swapped a screen for a view this weekend. Highly recommend putting nothing on the calendar sometimes.",
-      "A little distance from the routine. Came back with a clear head and a camera full of memories.",
-    ],
-  },
-  {
-    tag: "photography",
-    location: "Shillong, India",
-    image: "photo-1470071459604-3b5ec3a7fe05",
-    bio: "Collecting light. Telling little visual stories.",
-    captions: [
-      "Woke up early enough to catch the world before it got busy. Worth every minute of lost sleep.",
-      "Playing with light and finding something new in a place I have visited a hundred times.",
-    ],
-  },
-];
 const replies = [
   "This is such a lovely perspective.",
   "Adding this to my weekend inspiration.",
@@ -201,16 +101,15 @@ try {
   const now = new Date(),
     demoUsers: UserRow[] = names.map((name, i) => {
       const handle = name.toLowerCase().replace(/ /g, ".");
-      const theme = themes[i % themes.length];
       return {
         _id: key("user:" + handle),
         clerkId: "demo:" + handle,
         name,
         username: handle,
         email: handle + "@vibora.example",
-        imageUrl: "https://i.pravatar.cc/96?img=" + (i + 1),
+        imageUrl: "https://i.pravatar.cc/160?img=" + (i + 1),
         imageId: "",
-        bio: theme.bio,
+        bio: demoBios[i],
         isDemo: true,
         createdAt: new Date(now.getTime() - 30 * 86400000),
         updatedAt: now,
@@ -229,23 +128,20 @@ try {
     media: MediaRow[] = [];
   for (let i = 0; i < 100; i++) {
     const owner = demoUsers[i % 50],
-      theme = themes[i % 10],
-      round = Math.floor(i / 50),
+      content = demoPosts[i],
       time = new Date(now.getTime() - (100 - i) * 36 * 60000);
     const objectId = key("post:" + i),
-      textOnly = i % 13 === 0,
-      video = i % 23 === 0 && !textOnly,
+      textOnly = content.type === "text",
+      video = content.type === "video",
       mediaId = textOnly ? null : key("media:" + i);
     if (mediaId)
       media.push({
         _id: mediaId,
         ownerId: owner._id,
-        url: video
-          ? "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4"
-          : `https://images.unsplash.com/${theme.image}?auto=format&fit=crop&w=1080&q=75`,
+        url: content.url,
         pathname: "demo/v1/post-" + i,
         type: video ? "video" : "image",
-        contentType: video ? "video/mp4" : "image/jpeg",
+        contentType: video ? "video/mp4" : "image/webp",
         size: 0,
         provider: "external",
         status: "ready",
@@ -255,9 +151,9 @@ try {
     posts.push({
       _id: objectId,
       creatorId: owner._id,
-      caption: theme.captions[round],
-      location: theme.location,
-      tags: [theme.tag, "littlemoments"],
+      caption: content.caption,
+      location: "",
+      tags: content.tags,
       mediaId,
       schemaVersion: 2,
       isDemo: true,
@@ -283,6 +179,71 @@ try {
       },
     }))
   );
+  if (refreshDemo) {
+    // Only records bearing the original deterministic seed IDs and ownership may change.
+    const usersResult = await store.users.bulkWrite(
+      demoUsers.map((row) => ({
+        updateOne: {
+          filter: { _id: row._id, clerkId: row.clerkId, isDemo: true },
+          update: {
+            $set: {
+              name: row.name,
+              username: row.username,
+              bio: row.bio,
+              imageUrl: row.imageUrl,
+              updatedAt: now,
+            },
+          },
+        },
+      }))
+    );
+    const mediaResult = await store.media.bulkWrite(
+      media.map((row) => ({
+        updateOne: {
+          filter: {
+            _id: row._id,
+            ownerId: row.ownerId,
+            isDemo: true,
+            provider: "external",
+          },
+          update: {
+            $set: {
+              url: row.url,
+              type: row.type,
+              contentType: row.contentType,
+            },
+          },
+        },
+      }))
+    );
+    const postsResult = await store.posts.bulkWrite(
+      posts.map((row) => ({
+        updateOne: {
+          filter: { _id: row._id, creatorId: row.creatorId, isDemo: true },
+          update: {
+            $set: {
+              caption: row.caption,
+              location: row.location,
+              tags: row.tags,
+              mediaId: row.mediaId,
+              updatedAt: now,
+            },
+          },
+        },
+      }))
+    );
+    if (
+      usersResult.matchedCount !== 50 ||
+      mediaResult.matchedCount !== 92 ||
+      postsResult.matchedCount !== 100
+    )
+      throw new Error(
+        "Unexpected demo ownership or record counts; no unrelated records were selected."
+      );
+    console.log(
+      "Refreshed exactly 50 demo profiles, 100 posts, and 92 external media references. Existing IDs and relationships retained."
+    );
+  }
   const follows = [],
     likes = [],
     comments = [],
@@ -388,7 +349,9 @@ try {
     })
   );
   console.log(
-    "Seed complete. Re-running is safe; existing content is never reset."
+    refreshDemo
+      ? "Demo refresh complete. Real member records were not selected."
+      : "Seed complete. Re-running is safe; use --refresh-demo only to replace seeded content."
   );
 } finally {
   await client.close();

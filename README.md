@@ -12,6 +12,8 @@ Vibora is a social platform by [praharaj03](https://github.com/praharaj03). Shar
 - Public share links at `/p/:id` with social preview metadata. Shares count distinct sharing members.
 - Profiles with actual post counts; liked posts, saved posts, and email are private to their owner.
 - 50 fictional demo profiles, 100 sample posts, and seeded social interactions. Demo badges distinguish sample members from real accounts.
+- Public, server-rendered homepage at `/`; signed-in feed at `/feed`.
+- Canonical metadata, social preview cards, public-post structured data, robots rules, and a real-post sitemap.
 - Existing Vibora sign-in layout preserved.
 
 ## Stack
@@ -91,11 +93,13 @@ Photos are resized in the browser to a maximum 1,600-pixel edge and encoded as W
 
 Files upload directly to Blob using narrowly scoped, expiring upload authorization, including multipart upload for large files. The server verifies file metadata with Blob before attaching it to a post. Replaced/deleted files are removed when no post or avatar references them. Public media and shared post links can be viewed without signing in; this app does not implement private posts.
 
-Demo media uses external CDN URLs (Unsplash photos, Pravatar avatars, and a Google sample video), so seeding adds no media binaries to MongoDB or Blob. These third-party sample assets can be replaced with your own before launch.
+Demo media uses 88 distinct Picsum/Unsplash photos, 50 distinct Pravatar portraits, and four different sample clips from MDN, W3C/Blender, and Video.js, so seeding adds no media binaries to MongoDB or Blob. These third-party sample assets can be replaced with your own before launch.
 
 ## Seed data
 
-`npm run db:seed` adds exactly 50 fictional members and 100 sample posts, with follows, likes, comments, and shares. Deterministic identifiers and insert-only upserts make reruns safe. Real members and their content are preserved; existing demo edits are not reset.
+`npm run db:seed` adds exactly 50 fictional members and 100 sample posts, with follows, likes, comments, and shares. Deterministic identifiers and insert-only upserts make reruns safe. Real members and their content are preserved; existing demo edits are not reset. Each demo profile has an individual bio, and all 100 captions and 92 media URLs are distinct. Photo credits are recorded in `scripts/demo-photos.json`. The video examples are MDN's CC0 flower clip, Blender's Sintel and Big Buck Bunny trailers hosted by W3C, and the Video.js oceans demo.
+
+To explicitly replace the seeded profiles and post content with the current unique catalog, run `npm run db:seed -- --refresh-demo`. This updates only the deterministic demo records marked `isDemo: true`, preserving their IDs, ownership, creation times, likes, comments, shares, follows, and saves. Real member records are never selected.
 
 The script refuses to seed over legacy posts with a different schema version. Such data must be migrated explicitly before using this schema. The current Vibora database had no legacy posts or GridFS files when this schema was introduced.
 
@@ -115,6 +119,20 @@ npm start
 - `test:storage` verifies actual direct and multipart uploads, downloads and compares the bytes, then deletes only its generated verification files. It uses the connected Blob store and a temporary local upload handler; it does not bypass app authentication.
 - GitHub Actions runs type checking, lint, security tests, and the production build without private credentials.
 - `GET /api/health` returns 200 when the database is reachable and required application configuration is present. It does not expose credentials.
+
+## Search and social previews
+
+The public homepage renders without a login or JavaScript. Signed-in visitors continue to `/feed`; account and app pages carry `noindex` metadata and headers. Shared posts have unique titles, descriptions, canonical URLs, Open Graph/Twitter images, and safely serialized `SocialMediaPosting` JSON-LD for real members. Demo posts remain shareable but are marked `noindex` and excluded from the sitemap.
+
+- `/robots.txt` points crawlers to `/sitemap.xml` and leaves app pages crawlable so their `noindex` rules can be read. API and Clerk service routes are excluded from crawling.
+- `/sitemap.xml` lists the homepage and up to 10,000 current public posts from real members, with actual modification timestamps. It queries MongoDB at request time, so deletions are reflected automatically. Larger datasets should use paginated sitemap indexes.
+- `/og` is a static 1,200 x 630 PNG for brand previews. Photo posts use their own image.
+- The existing Inter font is served locally in WOFF2 format with `font-display: swap`; its license is in `public/fonts/OFL.txt`.
+- Canonical URLs default to `https://vibora-sigma.vercel.app`. Set server-only `SITE_URL` when connecting a custom primary domain. Optional `GOOGLE_SITE_VERIFICATION` adds a Google Search Console verification meta tag.
+
+After deployment, verify ownership in Google Search Console and submit `https://vibora-sigma.vercel.app/sitemap.xml`. Indexing and ranking depend on search engines; this configuration does not guarantee placement.
+
+`npm run test:seo` checks canonical construction and JSON-LD injection safety. With the production server running on port 3101, `npm run check:seo` checks crawler responses, metadata, robots, sitemap exclusions, share cards, private-page indexing, and authentication. Set `SEO_BASE_URL` to check a deployment instead. The demo-page check expects the standard seed data.
 
 ## Deployment
 

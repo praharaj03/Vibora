@@ -18,7 +18,7 @@ export default function PostDetails() {
     [confirm, setConfirm] = useState(false);
   return (
     <main className="detail-page">
-      <Link href="/" className="back-link">
+      <Link href="/feed" className="back-link">
         <ArrowLeft size={18} /> Back to feed
       </Link>
       {post.isLoading ? (
@@ -44,7 +44,7 @@ export default function PostDetails() {
                       deletion.mutate(
                         { postId: id },
                         {
-                          onSuccess: () => router.push("/"),
+                          onSuccess: () => router.push("/feed"),
                           onError: (error) =>
                             toast({
                               title: "Could not delete post",

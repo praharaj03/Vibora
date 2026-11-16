@@ -15,7 +15,7 @@ export default function LeftSidebar() {
   const pathname = usePathname(),
     { user, signOut } = useUserContext();
   const links = [
-    { href: "/", label: "Home", Icon: Home },
+    { href: "/feed", label: "Home", Icon: Home },
     { href: "/explore", label: "Discover", Icon: Compass },
     { href: "/all-users", label: "People", Icon: Users },
     { href: "/saved", label: "Saved", Icon: Bookmark },
@@ -23,7 +23,7 @@ export default function LeftSidebar() {
   ];
   return (
     <aside className="vibora-sidebar">
-      <Link href="/" className="sidebar-logo">
+      <Link href="/feed" className="sidebar-logo">
         <img
           src="/assets/images/vibora-logo.svg"
           alt="Vibora"

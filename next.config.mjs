@@ -16,6 +16,23 @@ const nextConfig = {
           },
         ],
       },
+      ...[
+        "api",
+        "sign-in",
+        "sign-up",
+        "feed",
+        "explore",
+        "all-users",
+        "saved",
+        "create-post",
+        "posts",
+        "profile",
+        "update-post",
+        "update-profile",
+      ].map((route) => ({
+        source: `/${route}/:path*`,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      })),
     ];
   },
 };

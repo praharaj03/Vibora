@@ -81,7 +81,7 @@ const PostForm = ({ post, action }: PostFormProps) => {
           title: `${action} post failed. Please try again.`,
         });
       }
-      router.push("/");
+      router.push("/feed");
     } catch (error) {
       toast({
         title: "Could not save your changes",

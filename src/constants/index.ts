@@ -1,7 +1,7 @@
 export const sidebarLinks = [
   {
     imgURL: "/assets/icons/home.svg",
-    route: "/",
+    route: "/feed",
     label: "Home",
   },
   {
@@ -29,7 +29,7 @@ export const sidebarLinks = [
 export const bottombarLinks = [
   {
     imgURL: "/assets/icons/home.svg",
-    route: "/",
+    route: "/feed",
     label: "Home",
   },
   {

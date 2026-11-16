@@ -7,7 +7,7 @@ export default function Bottombar() {
   return (
     <nav className="vibora-mobile-nav" aria-label="Mobile navigation">
       {[
-        { href: "/", label: "Home", Icon: Home },
+        { href: "/feed", label: "Home", Icon: Home },
         { href: "/explore", label: "Discover", Icon: Compass },
         { href: "/create-post", label: "Create", Icon: PlusCircle },
         { href: "/all-users", label: "People", Icon: Users },
