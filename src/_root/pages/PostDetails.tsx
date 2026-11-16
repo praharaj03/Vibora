@@ -1,4 +1,7 @@
-import { useParams, Link, useNavigate } from "react-router-dom";
+"use client";
+
+import Link from "next/link";
+import { useRouter, useParams } from "next/navigation";
 
 import { Button } from "@/components/ui";
 import { Loader } from "@/components/shared";
@@ -11,32 +14,43 @@ import {
 } from "@/lib/react-query/queries";
 import { multiFormatDateString } from "@/lib/utils";
 import { useUserContext } from "@/context/AuthContext";
+import { useToast } from "@/components/ui/use-toast";
 
 const PostDetails = () => {
-  const navigate = useNavigate();
-  const { id } = useParams();
+  const router = useRouter();
+  const { id } = useParams<{ id: string }>();
   const { user } = useUserContext();
+  const { toast } = useToast();
 
   const { data: post, isLoading } = useGetPostById(id);
   const { data: userPosts, isLoading: isUserPostLoading } = useGetUserPosts(
     post?.creator.$id
   );
-  const { mutate: deletePost } = useDeletePost();
+  const { mutateAsync: deletePost, isLoading: isDeleting } = useDeletePost();
 
   const relatedPosts = userPosts?.documents.filter(
     (userPost) => userPost.$id !== id
   );
 
-  const handleDeletePost = () => {
-    deletePost({ postId: id, imageId: post?.imageId });
-    navigate(-1);
+  const handleDeletePost = async () => {
+    try {
+      await deletePost({ postId: id });
+      router.push("/");
+    } catch (error) {
+      toast({
+        title: "Could not delete this post",
+        description:
+          error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   return (
     <div className="post_details-container">
       <div className="hidden md:flex max-w-5xl w-full">
         <Button
-          onClick={() => navigate(-1)}
+          onClick={() => router.back()}
           variant="ghost"
           className="shad-button_ghost">
           <img
@@ -62,7 +76,7 @@ const PostDetails = () => {
           <div className="post_details-info">
             <div className="flex-between w-full">
               <Link
-                to={`/profile/${post?.creator.$id}`}
+                href={`/profile/${post?.creator.$id}`}
                 className="flex items-center gap-3">
                 <img
                   src={
@@ -90,7 +104,7 @@ const PostDetails = () => {
 
               <div className="flex-center gap-4">
                 <Link
-                  to={`/update-post/${post?.$id}`}
+                  href={`/update-post/${post?.$id}`}
                   className={`${user.id !== post?.creator.$id && "hidden"}`}>
                   <img
                     src={"/assets/icons/edit.svg"}
@@ -102,6 +116,7 @@ const PostDetails = () => {
 
                 <Button
                   onClick={handleDeletePost}
+                  disabled={isDeleting}
                   variant="ghost"
                   className={`ost_details-delete_btn ${
                     user.id !== post?.creator.$id && "hidden"
@@ -121,7 +136,7 @@ const PostDetails = () => {
             <div className="flex flex-col flex-1 w-full small-medium lg:base-regular">
               <p>{post?.caption}</p>
               <ul className="flex gap-1 mt-2">
-                {post?.tags.map((tag: string, index: string) => (
+                {post?.tags.map((tag, index) => (
                   <li
                     key={`${tag}${index}`}
                     className="text-light-3 small-regular">

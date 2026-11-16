@@ -1,11 +1,13 @@
-import { Models } from "appwrite";
-import { Link } from "react-router-dom";
+"use client";
+
+import type { PostDocument } from "@/types";
+import Link from "next/link";
 
 import { PostStats } from "@/components/shared";
 import { useUserContext } from "@/context/AuthContext";
 
 type GridPostListProps = {
-  posts: Models.Document[];
+  posts: PostDocument[];
   showUser?: boolean;
   showStats?: boolean;
 };
@@ -21,7 +23,7 @@ const GridPostList = ({
     <ul className="grid-container">
       {posts.map((post) => (
         <li key={post.$id} className="relative min-w-80 h-80">
-          <Link to={`/posts/${post.$id}`} className="grid-post_link">
+          <Link href={`/posts/${post.$id}`} className="grid-post_link">
             <img
               src={post.imageUrl}
               alt="post"

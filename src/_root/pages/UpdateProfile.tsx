@@ -1,7 +1,10 @@
-import * as z from "zod";
+"use client";
+
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useNavigate, useParams } from "react-router-dom";
+import { useRouter, useParams } from "next/navigation";
+
+import * as z from "zod";
 
 import {
   Form,
@@ -21,8 +24,8 @@ import { useGetUserById, useUpdateUser } from "@/lib/react-query/queries";
 
 const UpdateProfile = () => {
   const { toast } = useToast();
-  const navigate = useNavigate();
-  const { id } = useParams();
+  const router = useRouter();
+  const { id } = useParams<{ id: string }>();
   const { user, setUser } = useUserContext();
   const form = useForm<z.infer<typeof ProfileValidation>>({
     resolver: zodResolver(ProfileValidation),
@@ -49,28 +52,37 @@ const UpdateProfile = () => {
 
   // Handler
   const handleUpdate = async (value: z.infer<typeof ProfileValidation>) => {
-    const updatedUser = await updateUser({
-      userId: currentUser.$id,
-      name: value.name,
-      bio: value.bio,
-      file: value.file,
-      imageUrl: currentUser.imageUrl,
-      imageId: currentUser.imageId,
-    });
+    try {
+      const updatedUser = await updateUser({
+        userId: currentUser.$id,
+        name: value.name,
+        bio: value.bio,
+        file: value.file,
+        imageUrl: currentUser.imageUrl,
+        imageId: currentUser.imageId,
+      });
 
-    if (!updatedUser) {
+      if (!updatedUser) {
+        toast({
+          title: `Update user failed. Please try again.`,
+        });
+      }
+
+      setUser({
+        ...user,
+        name: updatedUser?.name,
+        bio: updatedUser?.bio,
+        imageUrl: updatedUser?.imageUrl,
+      });
+      return router.push(`/profile/${id}`);
+    } catch (error) {
       toast({
-        title: `Update user failed. Please try again.`,
+        title: "Could not save your changes",
+        description:
+          error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
       });
     }
-
-    setUser({
-      ...user,
-      name: updatedUser?.name,
-      bio: updatedUser?.bio,
-      imageUrl: updatedUser?.imageUrl,
-    });
-    return navigate(`/profile/${id}`);
   };
 
   return (
@@ -180,7 +192,7 @@ const UpdateProfile = () => {
               <Button
                 type="button"
                 className="shad-button_dark_4"
-                onClick={() => navigate(-1)}>
+                onClick={() => router.back()}>
                 Cancel
               </Button>
               <Button

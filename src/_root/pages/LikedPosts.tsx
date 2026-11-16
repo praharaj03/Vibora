@@ -1,3 +1,5 @@
+"use client";
+
 import { GridPostList, Loader } from "@/components/shared";
 import { useGetCurrentUser } from "@/lib/react-query/queries";
 

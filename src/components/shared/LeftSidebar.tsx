@@ -1,36 +1,25 @@
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import { INavLink } from "@/types";
 import { sidebarLinks } from "@/constants";
 import { Loader } from "@/components/shared";
 import { Button } from "@/components/ui/button";
-import { useSignOutAccount } from "@/lib/react-query/queries";
-import { useUserContext, INITIAL_USER } from "@/context/AuthContext";
+import { useUserContext } from "@/context/AuthContext";
 
 const LeftSidebar = () => {
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const { user, setUser, setIsAuthenticated, isLoading } = useUserContext();
-
-  const { mutate: signOut } = useSignOutAccount();
-
-  const handleSignOut = async (
-    e: React.MouseEvent<HTMLButtonElement, MouseEvent>
-  ) => {
-    e.preventDefault();
-    signOut();
-    setIsAuthenticated(false);
-    setUser(INITIAL_USER);
-    navigate("/sign-in");
-  };
+  const pathname = usePathname();
+  const { user, isLoading, signOut } = useUserContext();
 
   return (
     <nav className="leftsidebar">
       <div className="flex flex-col gap-11">
-        <Link to="/" className="flex gap-3 items-center">
+        <Link href="/" className="flex gap-3 items-center">
           <img
-            src="/assets/images/logo.svg"
-            alt="logo"
+            src="/assets/images/vibora-logo.svg"
+            alt="Vibora"
             width={170}
             height={36}
           />
@@ -41,7 +30,9 @@ const LeftSidebar = () => {
             <Loader />
           </div>
         ) : (
-          <Link to={`/profile/${user.id}`} className="flex gap-3 items-center">
+          <Link
+            href={`/profile/${user.id}`}
+            className="flex gap-3 items-center">
             <img
               src={user.imageUrl || "/assets/icons/profile-placeholder.svg"}
               alt="profile"
@@ -64,8 +55,9 @@ const LeftSidebar = () => {
                 className={`leftsidebar-link group ${
                   isActive && "bg-primary-500"
                 }`}>
-                <NavLink
-                  to={link.route}
+                <Link
+                  href={link.route}
+                  aria-current={isActive ? "page" : undefined}
                   className="flex gap-4 items-center p-4">
                   <img
                     src={link.imgURL}
@@ -75,7 +67,7 @@ const LeftSidebar = () => {
                     }`}
                   />
                   {link.label}
-                </NavLink>
+                </Link>
               </li>
             );
           })}
@@ -85,7 +77,7 @@ const LeftSidebar = () => {
       <Button
         variant="ghost"
         className="shad-button_ghost"
-        onClick={(e) => handleSignOut(e)}>
+        onClick={() => void signOut()}>
         <img src="/assets/icons/logout.svg" alt="logout" />
         <p className="small-medium lg:base-medium">Logout</p>
       </Button>

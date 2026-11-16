@@ -1,17 +1,14 @@
-import {
-  Route,
-  Routes,
-  Link,
-  Outlet,
-  useParams,
-  useLocation,
-} from "react-router-dom";
+"use client";
+
+import Link from "next/link";
+import { usePathname, useParams } from "next/navigation";
+
 
 import { Button } from "@/components/ui";
-import { LikedPosts } from "@/_root/pages";
+import type { ReactNode } from "react";
 import { useUserContext } from "@/context/AuthContext";
 import { useGetUserById } from "@/lib/react-query/queries";
-import { GridPostList, Loader } from "@/components/shared";
+import { Loader } from "@/components/shared";
 
 interface StabBlockProps {
   value: string | number;
@@ -25,10 +22,10 @@ const StatBlock = ({ value, label }: StabBlockProps) => (
   </div>
 );
 
-const Profile = () => {
-  const { id } = useParams();
+const Profile = ({ children }: { children: ReactNode }) => {
+  const { id } = useParams<{ id: string }>();
   const { user } = useUserContext();
-  const { pathname } = useLocation();
+  const pathname = usePathname();
 
   const { data: currentUser } = useGetUserById(id || "");
 
@@ -74,7 +71,7 @@ const Profile = () => {
           <div className="flex justify-center gap-4">
             <div className={`${user.id !== currentUser.$id && "hidden"}`}>
               <Link
-                to={`/update-profile/${currentUser.$id}`}
+                href={`/update-profile/${currentUser.$id}`}
                 className={`h-12 bg-dark-4 px-5 text-light-1 flex-center gap-2 rounded-lg ${
                   user.id !== currentUser.$id && "hidden"
                 }`}>
@@ -101,7 +98,7 @@ const Profile = () => {
       {currentUser.$id === user.id && (
         <div className="flex max-w-5xl w-full">
           <Link
-            to={`/profile/${id}`}
+            href={`/profile/${id}`}
             className={`profile-tab rounded-l-lg ${
               pathname === `/profile/${id}` && "!bg-dark-3"
             }`}>
@@ -114,7 +111,7 @@ const Profile = () => {
             Posts
           </Link>
           <Link
-            to={`/profile/${id}/liked-posts`}
+            href={`/profile/${id}/liked-posts`}
             className={`profile-tab rounded-r-lg ${
               pathname === `/profile/${id}/liked-posts` && "!bg-dark-3"
             }`}>
@@ -129,16 +126,7 @@ const Profile = () => {
         </div>
       )}
 
-      <Routes>
-        <Route
-          index
-          element={<GridPostList posts={currentUser.posts} showUser={false} />}
-        />
-        {currentUser.$id === user.id && (
-          <Route path="/liked-posts" element={<LikedPosts />} />
-        )}
-      </Routes>
-      <Outlet />
+      {children}
     </div>
   );
 };

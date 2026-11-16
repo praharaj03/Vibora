@@ -1,10 +1,20 @@
-import { useNavigate } from "react-router-dom";
-import { createContext, useContext, useEffect, useState } from "react";
+﻿"use client";
 
-import { IUser } from "@/types";
-import { getCurrentUser } from "@/lib/appwrite/api";
+import { useClerk, useUser, useAuth } from "@clerk/nextjs";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  createContext,
+  useContext,
+  useState,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
 
-export const INITIAL_USER = {
+import type { IUser } from "@/types";
+import { getCurrentUser } from "@/lib/api";
+
+export const INITIAL_USER: IUser = {
   id: "",
   name: "",
   username: "",
@@ -13,82 +23,100 @@ export const INITIAL_USER = {
   bio: "",
 };
 
-const INITIAL_STATE = {
-  user: INITIAL_USER,
-  isLoading: false,
-  isAuthenticated: false,
-  setUser: () => {},
-  setIsAuthenticated: () => {},
-  checkAuthUser: async () => false as boolean,
-};
-
-type IContextType = {
+type UserContext = {
   user: IUser;
+  setUser: Dispatch<SetStateAction<IUser>>;
   isLoading: boolean;
-  setUser: React.Dispatch<React.SetStateAction<IUser>>;
   isAuthenticated: boolean;
-  setIsAuthenticated: React.Dispatch<React.SetStateAction<boolean>>;
-  checkAuthUser: () => Promise<boolean>;
+  isProfileReady: boolean;
+  profileError: string | null;
+  retryProfile: () => void;
+  signOut: () => Promise<void>;
 };
 
-const AuthContext = createContext<IContextType>(INITIAL_STATE);
+const AuthContext = createContext<UserContext | null>(null);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const navigate = useNavigate();
-  const [user, setUser] = useState<IUser>(INITIAL_USER);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const { user: clerkUser, isLoaded, isSignedIn } = useUser();
+  const { sessionId } = useAuth();
+  const { signOut: clerkSignOut } = useClerk();
+  const queryClient = useQueryClient();
+  const [override, setOverride] = useState<{
+    clerkId: string;
+    user: IUser;
+  } | null>(null);
+  const profile = useQuery({
+    queryKey: ["clerk-profile", clerkUser?.id, sessionId],
+    queryFn: ({ signal }) => getCurrentUser(signal),
+    enabled: isLoaded && !!isSignedIn,
+    retry: false,
+    staleTime: Infinity,
+    cacheTime: 0,
+    refetchOnWindowFocus: false,
+  });
 
-  const checkAuthUser = async () => {
-    setIsLoading(true);
-    try {
-      const currentAccount = await getCurrentUser();
-      if (currentAccount) {
-        setUser({
-          id: currentAccount.$id,
-          name: currentAccount.name,
-          username: currentAccount.username,
-          email: currentAccount.email,
-          imageUrl: currentAccount.imageUrl,
-          bio: currentAccount.bio,
-        });
-        setIsAuthenticated(true);
-
-        return true;
+  const document = profile.data;
+  const baseUser: IUser = document
+    ? {
+        id: document.$id,
+        name: document.name,
+        username: document.username,
+        email: document.email,
+        imageUrl: document.imageUrl,
+        bio: document.bio || "",
       }
+    : {
+        id: clerkUser?.id || "",
+        name: clerkUser?.fullName || clerkUser?.username || "Vibora member",
+        username: clerkUser?.username || "",
+        email: clerkUser?.primaryEmailAddress?.emailAddress || "",
+        imageUrl: clerkUser?.imageUrl || "",
+        bio: "",
+      };
+  const user = isSignedIn
+    ? override?.clerkId === clerkUser.id
+      ? override.user
+      : baseUser
+    : INITIAL_USER;
 
-      return false;
-    } catch (error) {
-      console.error(error);
-      return false;
-    } finally {
-      setIsLoading(false);
-    }
+  const setUser: Dispatch<SetStateAction<IUser>> = (value) => {
+    setOverride({
+      clerkId: clerkUser?.id || "",
+      user: typeof value === "function" ? value(user) : value,
+    });
   };
 
-  useEffect(() => {
-    const cookieFallback = localStorage.getItem("cookieFallback");
-    if (
-      cookieFallback === "[]" ||
-      cookieFallback === null ||
-      cookieFallback === undefined
-    ) {
-      navigate("/sign-in");
-    }
+  const signOut = async () => {
+    await queryClient.cancelQueries();
 
-    checkAuthUser();
-  }, []);
-
-  const value = {
-    user,
-    setUser,
-    isLoading,
-    isAuthenticated,
-    setIsAuthenticated,
-    checkAuthUser,
+    setOverride(null);
+    queryClient.clear();
+    await clerkSignOut({ redirectUrl: "/sign-in" });
   };
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        setUser,
+        isAuthenticated: !!isSignedIn,
+        isLoading: !isLoaded || (!!isSignedIn && profile.isLoading),
+        isProfileReady: !!isSignedIn && !!document && !profile.isError,
+        profileError:
+          profile.error instanceof Error ? profile.error.message : null,
+        retryProfile: () => {
+          void profile.refetch();
+        },
+        signOut,
+      }}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
-export const useUserContext = () => useContext(AuthContext);
+export const useUserContext = () => {
+  const context = useContext(AuthContext);
+  if (!context)
+    throw new Error("useUserContext must be used within AuthProvider");
+  return context;
+};

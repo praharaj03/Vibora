@@ -1,27 +1,16 @@
-import { Outlet, Navigate } from "react-router-dom";
+﻿import type { ReactNode } from "react";
 
-import { useUserContext } from "@/context/AuthContext";
-
-export default function AuthLayout() {
-  const { isAuthenticated } = useUserContext();
-
+export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <>
-      {isAuthenticated ? (
-        <Navigate to="/" />
-      ) : (
-        <>
-          <section className="flex flex-1 justify-center items-center flex-col py-10">
-            <Outlet />
-          </section>
-
-          <img
-            src="/assets/images/side-img.svg"
-            alt="logo"
-            className="hidden xl:block h-screen w-1/2 object-cover bg-no-repeat"
-          />
-        </>
-      )}
+      <section className="flex flex-1 flex-col items-center overflow-y-auto py-10">
+        {children}
+      </section>
+      <img
+        src="/assets/images/vibora-collage.svg"
+        alt="A collage of shared photos"
+        className="hidden h-screen w-1/2 object-cover xl:block"
+      />
     </>
   );
 }

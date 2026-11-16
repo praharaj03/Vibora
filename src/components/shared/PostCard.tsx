@@ -1,12 +1,14 @@
-import { Models } from "appwrite";
-import { Link } from "react-router-dom";
+"use client";
+
+import type { PostDocument } from "@/types";
+import Link from "next/link";
 
 import { PostStats } from "@/components/shared";
 import { multiFormatDateString } from "@/lib/utils";
 import { useUserContext } from "@/context/AuthContext";
 
 type PostCardProps = {
-  post: Models.Document;
+  post: PostDocument;
 };
 
 const PostCard = ({ post }: PostCardProps) => {
@@ -18,7 +20,7 @@ const PostCard = ({ post }: PostCardProps) => {
     <div className="post-card">
       <div className="flex-between">
         <div className="flex items-center gap-3">
-          <Link to={`/profile/${post.creator.$id}`}>
+          <Link href={`/profile/${post.creator.$id}`}>
             <img
               src={
                 post.creator?.imageUrl ||
@@ -46,7 +48,7 @@ const PostCard = ({ post }: PostCardProps) => {
         </div>
 
         <Link
-          to={`/update-post/${post.$id}`}
+          href={`/update-post/${post.$id}`}
           className={`${user.id !== post.creator.$id && "hidden"}`}>
           <img
             src={"/assets/icons/edit.svg"}
@@ -57,11 +59,11 @@ const PostCard = ({ post }: PostCardProps) => {
         </Link>
       </div>
 
-      <Link to={`/posts/${post.$id}`}>
+      <Link href={`/posts/${post.$id}`}>
         <div className="small-medium lg:base-medium py-5">
           <p>{post.caption}</p>
           <ul className="flex gap-1 mt-2">
-            {post.tags.map((tag: string, index: string) => (
+            {post.tags.map((tag, index) => (
               <li key={`${tag}${index}`} className="text-light-3 small-regular">
                 #{tag}
               </li>

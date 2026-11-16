@@ -1,7 +1,10 @@
+"use client";
+
 import { useCallback, useState } from "react";
 import { FileWithPath, useDropzone } from "react-dropzone";
 
 import { convertFileToUrl } from "@/lib/utils";
+import { useToast } from "@/components/ui/use-toast";
 
 type ProfileUploaderProps = {
   fieldChange: (files: File[]) => void;
@@ -9,22 +12,31 @@ type ProfileUploaderProps = {
 };
 
 const ProfileUploader = ({ fieldChange, mediaUrl }: ProfileUploaderProps) => {
-  const [file, setFile] = useState<File[]>([]);
+  const { toast } = useToast();
   const [fileUrl, setFileUrl] = useState<string>(mediaUrl);
 
   const onDrop = useCallback(
     (acceptedFiles: FileWithPath[]) => {
-      setFile(acceptedFiles);
+      if (!acceptedFiles[0]) return;
       fieldChange(acceptedFiles);
       setFileUrl(convertFileToUrl(acceptedFiles[0]));
     },
-    [file]
+    [fieldChange]
   );
 
   const { getRootProps, getInputProps } = useDropzone({
     onDrop,
+    multiple: false,
+    maxSize: 4 * 1024 * 1024,
+    onDropRejected: () =>
+      toast({
+        title: "Choose a PNG, JPG, or WEBP image smaller than 4 MB.",
+        variant: "destructive",
+      }),
     accept: {
-      "image/*": [".png", ".jpeg", ".jpg"],
+      "image/png": [".png"],
+      "image/jpeg": [".jpeg", ".jpg"],
+      "image/webp": [".webp"],
     },
   });
 

@@ -1,15 +1,17 @@
-import { Models } from "appwrite";
-import { Link } from "react-router-dom";
+"use client";
+
+import type { UserSummary } from "@/types";
+import Link from "next/link";
 
 import { Button } from "../ui/button";
 
 type UserCardProps = {
-  user: Models.Document;
+  user: UserSummary;
 };
 
 const UserCard = ({ user }: UserCardProps) => {
   return (
-    <Link to={`/profile/${user.$id}`} className="user-card">
+    <Link href={`/profile/${user.$id}`} className="user-card">
       <img
         src={user.imageUrl || "/assets/icons/profile-placeholder.svg"}
         alt="creator"

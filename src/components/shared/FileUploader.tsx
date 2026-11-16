@@ -1,8 +1,11 @@
+"use client";
+
 import { useCallback, useState } from "react";
 import { FileWithPath, useDropzone } from "react-dropzone";
 
 import { Button } from "@/components/ui";
 import { convertFileToUrl } from "@/lib/utils";
+import { useToast } from "@/components/ui/use-toast";
 
 type FileUploaderProps = {
   fieldChange: (files: File[]) => void;
@@ -10,22 +13,31 @@ type FileUploaderProps = {
 };
 
 const FileUploader = ({ fieldChange, mediaUrl }: FileUploaderProps) => {
-  const [file, setFile] = useState<File[]>([]);
+  const { toast } = useToast();
   const [fileUrl, setFileUrl] = useState<string>(mediaUrl);
 
   const onDrop = useCallback(
     (acceptedFiles: FileWithPath[]) => {
-      setFile(acceptedFiles);
+      if (!acceptedFiles[0]) return;
       fieldChange(acceptedFiles);
       setFileUrl(convertFileToUrl(acceptedFiles[0]));
     },
-    [file]
+    [fieldChange]
   );
 
   const { getRootProps, getInputProps } = useDropzone({
     onDrop,
+    multiple: false,
+    maxSize: 4 * 1024 * 1024,
+    onDropRejected: () =>
+      toast({
+        title: "Choose a PNG, JPG, or WEBP image smaller than 4 MB.",
+        variant: "destructive",
+      }),
     accept: {
-      "image/*": [".png", ".jpeg", ".jpg"],
+      "image/png": [".png"],
+      "image/jpeg": [".jpeg", ".jpg"],
+      "image/webp": [".webp"],
     },
   });
 
@@ -54,7 +66,9 @@ const FileUploader = ({ fieldChange, mediaUrl }: FileUploaderProps) => {
           <h3 className="base-medium text-light-2 mb-2 mt-6">
             Drag photo here
           </h3>
-          <p className="text-light-4 small-regular mb-6">SVG, PNG, JPG</p>
+          <p className="text-light-4 small-regular mb-6">
+            PNG, JPG, WEBP (up to 4 MB)
+          </p>
 
           <Button type="button" className="shad-button_dark_4">
             Select from computer

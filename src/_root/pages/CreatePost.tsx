@@ -1,3 +1,5 @@
+"use client";
+
 import PostForm from "@/components/forms/PostForm";
 
 const CreatePost = () => {
