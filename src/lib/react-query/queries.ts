@@ -21,15 +21,45 @@ import {
   savePost,
   deleteSavedPost,
   updateUser,
+  getFeed,
+  followUser,
+  unsavePost,
+  sharePost,
 } from "@/lib/api";
 
-function useRefreshSocial() {
+export function useRefreshSocial() {
   const client = useQueryClient();
   return () =>
     client.invalidateQueries({
       predicate: (query) => query.queryKey[0] !== "clerk-profile",
     });
 }
+
+export const useFeed = (feed: "discover" | "following") =>
+  useInfiniteQuery({
+    queryKey: ["feed", feed],
+    queryFn: ({ pageParam }) => getFeed({ pageParam, feed }),
+    getNextPageParam: (page) => page.nextCursor,
+  });
+export const useFollow = () =>
+  useMutation({
+    mutationFn: ({
+      userId,
+      following,
+    }: {
+      userId: string;
+      following: boolean;
+    }) => followUser(userId, following),
+    onSuccess: useRefreshSocial(),
+  });
+export const useBookmark = () =>
+  useMutation({
+    mutationFn: ({ postId, saved }: { postId: string; saved: boolean }) =>
+      saved ? savePost(postId) : unsavePost(postId),
+    onSuccess: useRefreshSocial(),
+  });
+export const useShare = () =>
+  useMutation({ mutationFn: sharePost, onSuccess: useRefreshSocial() });
 
 export const useGetPosts = () =>
   useInfiniteQuery({

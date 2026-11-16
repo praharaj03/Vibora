@@ -1,9 +1,4 @@
-export type INavLink = {
-  imgURL: string;
-  route: string;
-  label: string;
-};
-
+﻿export type INavLink = { imgURL: string; route: string; label: string };
 export type IUpdateUser = {
   userId: string;
   name: string;
@@ -12,7 +7,6 @@ export type IUpdateUser = {
   imageUrl: string;
   file: File[];
 };
-
 export type INewPost = {
   userId: string;
   caption: string;
@@ -20,17 +14,11 @@ export type INewPost = {
   location?: string;
   tags?: string;
 };
-
-export type IUpdatePost = {
+export type IUpdatePost = Omit<INewPost, "userId"> & {
   postId: string;
-  caption: string;
   imageId: string;
   imageUrl: string;
-  file: File[];
-  location?: string;
-  tags?: string;
 };
-
 export type IUser = {
   id: string;
   name: string;
@@ -39,7 +27,6 @@ export type IUser = {
   imageUrl: string;
   bio: string;
 };
-
 export type UserSummary = {
   $id: string;
   $createdAt: string;
@@ -48,8 +35,12 @@ export type UserSummary = {
   username: string;
   imageUrl: string;
   bio: string;
+  followerCount: number;
+  followingCount: number;
+  postCount: number;
+  isFollowing: boolean;
+  isDemo: boolean;
 };
-
 export type PostDocument = {
   $id: string;
   $createdAt: string;
@@ -60,11 +51,21 @@ export type PostDocument = {
   tags: string[];
   imageId: string;
   imageUrl: string;
-  likes: { $id: string }[];
+  mediaType: "image" | "video" | "text";
+  likeCount: number;
+  commentCount: number;
+  shareCount: number;
+  isLiked: boolean;
+  isSaved: boolean;
 };
-
+export type CommentDocument = {
+  $id: string;
+  $createdAt: string;
+  body: string;
+  author: UserSummary;
+  canDelete: boolean;
+};
 export type SavedDocument = { $id: string; post: PostDocument };
-
 export type UserDocument = UserSummary & {
   email: string;
   imageId: string;
@@ -72,5 +73,11 @@ export type UserDocument = UserSummary & {
   liked: PostDocument[];
   save: SavedDocument[];
 };
-
 export type DocumentList<T> = { documents: T[]; nextCursor?: string };
+export type MediaDocument = {
+  $id: string;
+  url: string;
+  type: "image" | "video";
+  contentType: string;
+  size: number;
+};

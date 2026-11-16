@@ -45,7 +45,7 @@ test("post payloads cannot set creator identity or overwrite likes", () => {
   });
   assert.ok(!("creatorId" in parsed));
   assert.ok(!("likes" in parsed));
-  assert.ok(!postInput.safeParse({ ...parsed, caption: "x" }).success);
+  assert.ok(!postInput.safeParse({ ...parsed, caption: " " }).success);
 });
 
 test("profile payloads cannot change Clerk identity, email, or username", () => {

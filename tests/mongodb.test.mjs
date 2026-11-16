@@ -1,27 +1,27 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { randomBytes } from "node:crypto";
-import { MongoClient } from "mongodb";
-import sharp from "sharp";
+import { MongoClient, ObjectId, BSON } from "mongodb";
 import { SocialStore } from "../src/lib/server/social.ts";
 import { ApiError } from "../src/lib/server/errors.ts";
-
+const status = (code) => (error) =>
+  error instanceof ApiError && error.status === code;
 test(
-  "MongoDB social flow in an isolated temporary database",
+  "MongoDB social flows in an isolated temporary database",
   { skip: !process.env.MONGODB_URI },
   async (t) => {
     const client = new MongoClient(process.env.MONGODB_URI, {
       serverSelectionTimeoutMS: 10000,
       appName: "Vibora integration tests",
     });
-    const databaseName = `vibora_test_${randomBytes(12).toString("hex")}`;
-    assert.match(databaseName, /^vibora_test_[a-f\d]{24}$/);
-    assert.notEqual(databaseName, process.env.MONGODB_DB_NAME || "vibora");
-    let database;
+    const name = "vibora_test_" + randomBytes(12).toString("hex");
+    assert.match(name, /^vibora_test_[a-f\d]{24}$/);
+    assert.notEqual(name, process.env.MONGODB_DB_NAME || "vibora");
+    let db;
     try {
       await client.connect();
-      database = client.db(databaseName);
-      const store = new SocialStore(database);
+      db = client.db(name);
+      const store = new SocialStore(db);
       const identity = {
         id: "clerk_test_first",
         name: "First member",
@@ -29,126 +29,262 @@ test(
         email: "first@vibora.test",
         imageUrl: "https://example.com/avatar.png",
       };
-      const identityB = {
-        ...identity,
-        id: "clerk_test_second",
-        name: "Second member",
-        email: "second@vibora.test",
-      };
-      let first, second, image, post, save;
-      const png = await sharp({
-        create: { width: 2, height: 2, channels: 3, background: "#877EFF" },
-      })
-        .png()
-        .toBuffer();
-
+      let first, second, third, post, mediaId, comment, save;
       await t.test(
-        "concurrent profile provisioning creates one profile for each Clerk identity",
+        "concurrent Clerk provisioning produces exactly one profile",
         async () => {
-          const rows = await Promise.all(
+          const users = await Promise.all(
             Array.from({ length: 4 }, () => store.ensureUser(identity))
           );
-          first = rows[0];
-          second = await store.ensureUser(identityB);
-          assert.ok(rows.every((row) => row._id.equals(first._id)));
-          assert.equal(await store.users.countDocuments(), 2);
+          first = users[0];
+          second = await store.ensureUser({
+            ...identity,
+            id: "clerk_test_second",
+            username: first.username,
+            name: "Second member",
+            email: "second@vibora.test",
+          });
+          third = await store.ensureUser({
+            ...identity,
+            id: "clerk_test_third",
+            email: "third@vibora.test",
+          });
+          assert.ok(users.every((u) => u._id.equals(first._id)));
+          assert.notEqual(first.username, second.username);
+          assert.equal(await store.users.countDocuments(), 3);
         }
       );
-
       await t.test(
-        "GridFS uploads round-trip correctly and unposted files stay private",
+        "media reservations enforce size, type and ownership without storing bytes",
         async () => {
-          image = await store.uploadImage(
-            first._id,
-            new File([png], "photo.png", { type: "image/png" })
+          const pending = await store.prepareMedia(first._id, {
+            contentType: "image/webp",
+            size: 1024,
+            purpose: "post",
+          });
+          mediaId = pending.$id;
+          const row = await store.media.findOne({ _id: new ObjectId(mediaId) });
+          assert.equal(row.status, "pending");
+          assert.ok(!("data" in row));
+          assert.ok(
+            row.pathname.startsWith("users/" + first._id.toHexString() + "/")
           );
-          const download = await store.downloadImage(first._id, image.$id);
-          const chunks = [];
-          for await (const chunk of download.stream) chunks.push(chunk);
-          assert.ok(Buffer.concat(chunks).equals(png));
           await assert.rejects(
-            store.downloadImage(second._id, image.$id),
-            (error) => error instanceof ApiError && error.status === 404
+            store.createPost(first._id, {
+              caption: "Pending",
+              location: "",
+              tags: [],
+              imageId: mediaId,
+            }),
+            status(404)
+          );
+          await store.media.updateOne(
+            { _id: row._id },
+            {
+              $set: {
+                status: "ready",
+                provider: "external",
+                url: "https://example.com/photo.webp",
+              },
+            }
           );
           await assert.rejects(
-            store.uploadImage(
-              first._id,
-              new File(["not an image"], "spoofed.jpg", { type: "image/jpeg" })
-            ),
-            (error) => error instanceof ApiError && error.status === 400
+            store.createPost(second._id, {
+              caption: "Wrong owner",
+              location: "",
+              tags: [],
+              imageId: mediaId,
+            }),
+            status(403)
+          );
+          await assert.rejects(
+            store.prepareMedia(first._id, {
+              contentType: "image/png",
+              size: 11 * 1024 * 1024,
+              purpose: "post",
+            }),
+            status(413)
+          );
+          await assert.rejects(
+            store.prepareMedia(first._id, {
+              contentType: "video/mp4",
+              size: 1024,
+              purpose: "avatar",
+            }),
+            status(400)
           );
         }
       );
-
       await t.test(
-        "posts use the authenticated creator and enforce upload ownership",
+        "compact posts reference media and cannot impersonate an author",
         async () => {
-          const data = {
+          post = await store.createPost(first._id, {
             caption: "First [Mongo] moment",
             location: "India",
-            tags: ["vibora"],
-            imageId: image.$id,
+            tags: ["vibora", "vibora"],
+            imageId: mediaId,
             creatorId: second._id,
-          };
-          await assert.rejects(
-            store.createPost(second._id, data),
-            (error) => error instanceof ApiError && error.status === 403
-          );
-          post = await store.createPost(first._id, data);
+          });
           assert.equal(post.creator.$id, first._id.toHexString());
-          const download = await store.downloadImage(second._id, image.$id);
-          download.stream.destroy();
+          assert.equal(post.imageUrl, "https://example.com/photo.webp");
+          assert.deepEqual(post.tags, ["vibora"]);
+          const row = await store.posts.findOne({
+            _id: new ObjectId(post.$id),
+          });
+          assert.ok(row.mediaId instanceof ObjectId);
+          assert.ok(!("likes" in row));
+          assert.ok(!("imageUrl" in row));
+          assert.ok(BSON.calculateObjectSize(row) < 1024);
           await assert.rejects(
-            store.removeUnusedImage(image.$id, first._id, true),
-            (error) => error instanceof ApiError && error.status === 409
+            store.removeUnusedMedia(mediaId, first._id, true),
+            status(409)
           );
         }
       );
-
+      await t.test("post and profile changes enforce ownership", async () => {
+        await assert.rejects(
+          store.updatePost(second._id, post.$id, {
+            caption: "Changed",
+            location: "",
+            tags: [],
+            imageId: mediaId,
+          }),
+          status(403)
+        );
+        await assert.rejects(
+          store.deletePost(second._id, post.$id),
+          status(403)
+        );
+        await assert.rejects(
+          store.updateProfile(second._id, first._id.toHexString(), {
+            name: "Spoofed",
+            bio: "",
+          }),
+          status(403)
+        );
+        const updated = await store.updatePost(first._id, post.$id, {
+          caption: "First [Mongo] moment",
+          location: "Delhi",
+          tags: ["vibora"],
+          imageId: mediaId,
+        });
+        assert.equal(updated.location, "Delhi");
+      });
       await t.test(
-        "other members cannot update or delete content and profiles",
-        async () => {
-          await assert.rejects(
-            store.updatePost(second._id, post.$id, {
-              caption: "Changed caption",
-              location: "India",
-              tags: [],
-              imageId: image.$id,
-            }),
-            (error) => error instanceof ApiError && error.status === 403
-          );
-          await assert.rejects(
-            store.deletePost(second._id, post.$id),
-            (error) => error instanceof ApiError && error.status === 403
-          );
-          await assert.rejects(
-            store.updateProfile(second._id, first._id.toHexString(), {
-              name: "Spoofed name",
-              bio: "",
-            }),
-            (error) => error instanceof ApiError && error.status === 403
-          );
-        }
-      );
-
-      await t.test(
-        "concurrent likes preserve other members and remain idempotent",
+        "concurrent likes remain idempotent and return viewer-specific state",
         async () => {
           await Promise.all([
             store.setLike(first._id, post.$id, true),
             store.setLike(second._id, post.$id, true),
             store.setLike(second._id, post.$id, true),
           ]);
-          assert.equal((await store.getPost(post.$id)).likes.length, 2);
+          assert.equal((await store.getPost(post.$id)).likeCount, 2);
+          assert.equal(
+            (await store.getPost(post.$id, second._id)).isLiked,
+            true
+          );
+          assert.equal(
+            (await store.getPost(post.$id, third._id)).isLiked,
+            false
+          );
           await store.setLike(first._id, post.$id, false);
-          assert.deepEqual((await store.getPost(post.$id)).likes, [
-            { $id: second._id.toHexString() },
-          ]);
+          assert.equal((await store.getPost(post.$id)).likeCount, 1);
         }
       );
-
       await t.test(
-        "saved posts are idempotent and private to their owner",
+        "follows update exact counts, lists, and the following feed",
+        async () => {
+          await Promise.all([
+            store.setFollow(second._id, first._id.toHexString(), true),
+            store.setFollow(second._id, first._id.toHexString(), true),
+          ]);
+          let p = await store.getProfile(first._id.toHexString(), second._id);
+          assert.equal(p.followerCount, 1);
+          assert.equal(p.isFollowing, true);
+          assert.equal(
+            (
+              await store.listConnections(
+                first._id.toHexString(),
+                "followers",
+                first._id
+              )
+            ).documents[0].$id,
+            second._id.toHexString()
+          );
+          assert.equal(
+            (await store.listPosts({ following: true }, second._id)).documents
+              .length,
+            1
+          );
+          assert.equal(
+            (await store.listPosts({ following: true }, third._id)).documents
+              .length,
+            0
+          );
+          await assert.rejects(
+            store.setFollow(first._id, first._id.toHexString(), true),
+            status(400)
+          );
+          await store.setFollow(second._id, first._id.toHexString(), false);
+          p = await store.getProfile(first._id.toHexString(), second._id);
+          assert.equal(p.followerCount, 0);
+          assert.equal(p.isFollowing, false);
+        }
+      );
+      await t.test(
+        "comments can be removed by their author or the post owner",
+        async () => {
+          comment = await store.addComment(
+            second._id,
+            post.$id,
+            "A thoughtful reply"
+          );
+          assert.equal(comment.author.$id, second._id.toHexString());
+          assert.equal((await store.getPost(post.$id)).commentCount, 1);
+          assert.equal(
+            (await store.listComments(post.$id, third._id)).documents[0]
+              .canDelete,
+            false
+          );
+          await assert.rejects(
+            store.deleteComment(third._id, comment.$id),
+            status(403)
+          );
+          await store.deleteComment(first._id, comment.$id);
+          assert.equal((await store.getPost(post.$id)).commentCount, 0);
+          comment = await store.addComment(
+            second._id,
+            post.$id,
+            "Another reply"
+          );
+          await store.deleteComment(second._id, comment.$id);
+          for (let i = 0; i < 23; i++)
+            await store.addComment(second._id, post.$id, "Comment " + i);
+          const page = await store.listComments(post.$id, first._id),
+            next = await store.listComments(
+              post.$id,
+              first._id,
+              page.nextCursor
+            );
+          assert.equal(page.documents.length, 20);
+          assert.equal(next.documents.length, 3);
+          assert.equal(
+            new Set([...page.documents, ...next.documents].map((c) => c.$id))
+              .size,
+            23
+          );
+        }
+      );
+      await t.test("shares count unique sharing members", async () => {
+        await Promise.all([
+          store.sharePost(first._id, post.$id),
+          store.sharePost(second._id, post.$id),
+          store.sharePost(second._id, post.$id),
+        ]);
+        assert.equal((await store.getPost(post.$id)).shareCount, 2);
+      });
+      await t.test(
+        "saves, likes, email and Clerk identity remain private",
         async () => {
           save = await store.savePost(first._id, post.$id);
           assert.equal(
@@ -157,48 +293,53 @@ test(
           );
           await assert.rejects(
             store.deleteSave(second._id, save.$id),
-            (error) => error instanceof ApiError && error.status === 404
+            status(404)
           );
           const own = await store.getProfile(
-            first._id.toHexString(),
-            first._id
-          );
-          const other = await store.getProfile(
-            first._id.toHexString(),
-            second._id
-          );
+              first._id.toHexString(),
+              first._id
+            ),
+            other = await store.getProfile(first._id.toHexString(), second._id);
           assert.equal(own.save.length, 1);
           assert.equal(own.email, identity.email);
           assert.deepEqual(other.save, []);
           assert.deepEqual(other.liked, []);
           assert.equal(other.email, "");
-          assert.ok(!JSON.stringify(own).includes("clerkId"));
+          const publicPost = await store.getPost(post.$id);
+          assert.ok(!JSON.stringify(publicPost).includes(identity.email));
+          assert.ok(!JSON.stringify(publicPost).includes("clerkId"));
+          assert.equal(
+            (await store.getPost(post.$id, first._id)).isSaved,
+            true
+          );
+          await store.unsavePost(first._id, post.$id);
+          assert.equal(
+            (await store.getPost(post.$id, first._id)).isSaved,
+            false
+          );
+          save = await store.savePost(first._id, post.$id);
         }
       );
-
       await t.test(
-        "cursor pagination is stable and search treats operators literally",
+        "text posts, pagination, literal search and trending work",
         async () => {
-          for (let index = 0; index < 11; index++)
+          for (let i = 0; i < 11; i++)
             await store.createPost(first._id, {
-              caption: `Another photo ${index}`,
-              location: "India",
-              tags: [],
-              imageId: image.$id,
+              caption: "Another moment " + i,
+              location: "",
+              tags: ["text"],
+              imageId: "",
             });
-          const page = await store.listPosts({ limit: 9 });
-          const next = await store.listPosts({
-            limit: 9,
-            cursor: page.nextCursor,
-          });
+          const page = await store.listPosts({ limit: 9 }),
+            next = await store.listPosts({ limit: 9, cursor: page.nextCursor });
           assert.equal(page.documents.length, 9);
           assert.equal(next.documents.length, 3);
           assert.equal(
-            new Set(
-              [...page.documents, ...next.documents].map((item) => item.$id)
-            ).size,
+            new Set([...page.documents, ...next.documents].map((p) => p.$id))
+              .size,
             12
           );
+          assert.equal(page.documents[0].mediaType, "text");
           assert.equal(
             (await store.listPosts({ search: "[Mongo]" })).documents.length,
             1
@@ -207,35 +348,42 @@ test(
             (await store.listPosts({ search: ".*" })).documents.length,
             0
           );
+          assert.equal((await store.trending())[0].tag, "text");
         }
       );
-
       await t.test(
-        "profile edits persist and post deletion removes saved relationships",
+        "deleting a post cascades relationships and unused media metadata",
         async () => {
           const updated = await store.updateProfile(
             first._id,
             first._id.toHexString(),
-            { name: "Updated member", bio: "Vibora profile" }
+            { name: "Updated member", bio: "Hello Vibora" }
           );
           assert.equal(updated.name, "Updated member");
-          assert.equal(updated.bio, "Vibora profile");
           await store.deletePost(first._id, post.$id);
+          await assert.rejects(store.getPost(post.$id), status(404));
+          for (const collection of [
+            store.likes,
+            store.comments,
+            store.shares,
+            store.saves,
+          ])
+            assert.equal(
+              await collection.countDocuments({
+                postId: new ObjectId(post.$id),
+              }),
+              0
+            );
           assert.equal(
-            (await store.getProfile(first._id.toHexString(), first._id)).save
-              .length,
+            await store.media.countDocuments({ _id: new ObjectId(mediaId) }),
             0
           );
-          await assert.rejects(
-            store.getPost(post.$id),
-            (error) => error instanceof ApiError && error.status === 404
-          );
+          assert.equal(await store.users.countDocuments(), 3);
         }
       );
     } finally {
-      // Only this newly created, randomly named test database can be removed.
-      if (database && /^vibora_test_[a-f\d]{24}$/.test(database.databaseName))
-        await database.dropDatabase();
+      if (db && /^vibora_test_[a-f\d]{24}$/.test(db.databaseName))
+        await db.dropDatabase();
       await client.close();
     }
   }

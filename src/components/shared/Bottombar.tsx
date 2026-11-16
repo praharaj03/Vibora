@@ -1,39 +1,26 @@
 "use client";
-
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-
-
-import { bottombarLinks } from "@/constants";
-
-const Bottombar = () => {
+import { Home, Compass, PlusCircle, Users, Bookmark } from "lucide-react";
+export default function Bottombar() {
   const pathname = usePathname();
-
   return (
-    <section className="bottom-bar">
-      {bottombarLinks.map((link) => {
-        const isActive = pathname === link.route;
-        return (
-          <Link
-            key={`bottombar-${link.label}`}
-            href={link.route}
-            className={`${
-              isActive && "rounded-[10px] bg-primary-500 "
-            } flex-center flex-col gap-1 p-2 transition`}>
-            <img
-              src={link.imgURL}
-              alt={link.label}
-              width={16}
-              height={16}
-              className={`${isActive && "invert-white"}`}
-            />
-
-            <p className="tiny-medium text-light-2">{link.label}</p>
-          </Link>
-        );
-      })}
-    </section>
+    <nav className="vibora-mobile-nav" aria-label="Mobile navigation">
+      {[
+        { href: "/", label: "Home", Icon: Home },
+        { href: "/explore", label: "Discover", Icon: Compass },
+        { href: "/create-post", label: "Create", Icon: PlusCircle },
+        { href: "/all-users", label: "People", Icon: Users },
+        { href: "/saved", label: "Saved", Icon: Bookmark },
+      ].map(({ href, label, Icon }) => (
+        <Link
+          key={href}
+          href={href}
+          aria-current={pathname === href ? "page" : undefined}>
+          <Icon size={21} />
+          <span>{label}</span>
+        </Link>
+      ))}
+    </nav>
   );
-};
-
-export default Bottombar;
+}

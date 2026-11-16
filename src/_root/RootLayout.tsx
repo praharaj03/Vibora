@@ -67,12 +67,12 @@ const RootLayout = ({ children }: { children: ReactNode }) => {
   }
 
   return (
-    <div className="w-full md:flex">
-      <Topbar />
+    <div className="vibora-app">
       <LeftSidebar />
-
-      <section className="flex flex-1 h-full">{children}</section>
-
+      <div className="vibora-workspace">
+        <Topbar />
+        <section className="vibora-content">{children}</section>
+      </div>
       <Bottombar />
     </div>
   );

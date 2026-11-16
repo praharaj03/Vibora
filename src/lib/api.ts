@@ -1,5 +1,7 @@
 import type {
   DocumentList,
+  CommentDocument,
+  MediaDocument,
   INewPost,
   IUpdatePost,
   IUpdateUser,
@@ -31,6 +33,10 @@ export const getCurrentUser = (signal?: AbortSignal) =>
   api<UserDocument>("/me", { signal });
 export const getUsers = (limit = 50) =>
   api<DocumentList<UserSummary>>(`/users?limit=${limit}`);
+export const searchUsers = (search: string) =>
+  api<DocumentList<UserSummary>>(
+    `/users?limit=100&search=${encodeURIComponent(search)}`
+  );
 export const getUserById = (userId: string) =>
   api<UserDocument>(`/users/${encodeURIComponent(userId)}`);
 export const getPostById = (postId?: string) =>
@@ -52,17 +58,41 @@ export const searchPosts = (term: string) =>
     `/posts?search=${encodeURIComponent(term)}&limit=100`
   );
 
-export async function uploadFile(file: File) {
-  const body = new FormData();
-  body.set("file", file);
-  return api<{ $id: string; imageUrl: string }>("/files", {
+export async function uploadFile(
+  file: File,
+  purpose: "post" | "avatar" = "post"
+) {
+  const { optimizePhoto } = await import("./optimize-photo");
+  const ready = await optimizePhoto(file);
+  const reservation = await api<{ $id: string; pathname: string }>("/media", {
     method: "POST",
-    body,
+    body: JSON.stringify({
+      contentType: ready.type,
+      size: ready.size,
+      purpose,
+    }),
   });
+  try {
+    const { uploadPresigned } = await import("@vercel/blob/client");
+    await uploadPresigned(reservation.pathname, ready, {
+      access: "public",
+      handleUploadUrl: "/api/uploads",
+      clientPayload: reservation.$id,
+      contentType: ready.type,
+      multipart: ready.size > 5 * 1024 * 1024,
+    });
+    const result = await api<MediaDocument>(
+      `/media/${reservation.$id}/complete`,
+      { method: "POST" }
+    );
+    return { $id: result.$id, imageUrl: result.url };
+  } catch (error) {
+    await deleteFile(reservation.$id).catch(() => undefined);
+    throw error;
+  }
 }
-
-export const deleteFile = (fileId: string) =>
-  api(`/files/${encodeURIComponent(fileId)}`, { method: "DELETE" });
+export const deleteFile = (mediaId: string) =>
+  api(`/media/${encodeURIComponent(mediaId)}`, { method: "DELETE" });
 const tags = (value = "") =>
   value
     .split(",")
@@ -70,8 +100,7 @@ const tags = (value = "") =>
     .filter(Boolean);
 
 export async function createPost(post: INewPost) {
-  if (!post.file[0]) throw new Error("Choose a photo for your post.");
-  const image = await uploadFile(post.file[0]);
+  const image = post.file[0] ? await uploadFile(post.file[0]) : null;
   try {
     return await api<PostDocument>("/posts", {
       method: "POST",
@@ -79,11 +108,11 @@ export async function createPost(post: INewPost) {
         caption: post.caption,
         location: post.location || "",
         tags: tags(post.tags),
-        imageId: image.$id,
+        imageId: image?.$id || "",
       }),
     });
   } catch (error) {
-    await deleteFile(image.$id).catch(() => undefined);
+    if (image) await deleteFile(image.$id).catch(() => undefined);
     throw error;
   }
 }
@@ -124,7 +153,7 @@ export const deleteSavedPost = (savedId: string) =>
   api(`/saves/${encodeURIComponent(savedId)}`, { method: "DELETE" });
 
 export async function updateUser(user: IUpdateUser) {
-  const image = user.file[0] ? await uploadFile(user.file[0]) : null;
+  const image = user.file[0] ? await uploadFile(user.file[0], "avatar") : null;
   try {
     return await api<UserDocument>(
       `/users/${encodeURIComponent(user.userId)}`,
@@ -142,3 +171,52 @@ export async function updateUser(user: IUpdateUser) {
     throw error;
   }
 }
+
+export const getFeed = ({
+  pageParam,
+  feed = "discover",
+}: {
+  pageParam?: string;
+  feed?: "discover" | "following";
+}) =>
+  api<DocumentList<PostDocument>>(
+    `/posts?limit=12&feed=${feed}${
+      pageParam ? "&cursor=" + encodeURIComponent(pageParam) : ""
+    }`
+  );
+export const followUser = (userId: string, following: boolean) =>
+  api<UserDocument>(`/users/${encodeURIComponent(userId)}/follow`, {
+    method: "POST",
+    body: JSON.stringify({ following }),
+  });
+export const getConnections = (
+  userId: string,
+  kind: "followers" | "following",
+  cursor?: string
+) =>
+  api<DocumentList<UserSummary>>(
+    `/users/${encodeURIComponent(userId)}/${kind}${
+      cursor ? "?cursor=" + encodeURIComponent(cursor) : ""
+    }`
+  );
+export const getComments = (postId: string, cursor?: string) =>
+  api<DocumentList<CommentDocument>>(
+    `/posts/${encodeURIComponent(postId)}/comments${
+      cursor ? "?cursor=" + encodeURIComponent(cursor) : ""
+    }`
+  );
+export const addComment = (postId: string, body: string) =>
+  api<CommentDocument>(`/posts/${encodeURIComponent(postId)}/comments`, {
+    method: "POST",
+    body: JSON.stringify({ body }),
+  });
+export const deleteComment = (commentId: string) =>
+  api(`/comments/${encodeURIComponent(commentId)}`, { method: "DELETE" });
+export const sharePost = (postId: string) =>
+  api<PostDocument>(`/posts/${encodeURIComponent(postId)}/share`, {
+    method: "POST",
+  });
+export const unsavePost = (postId: string) =>
+  api(`/posts/${encodeURIComponent(postId)}/save`, { method: "DELETE" });
+export const getTrending = () =>
+  api<{ tag: string; count: number }[]>("/trending");

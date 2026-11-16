@@ -5,18 +5,28 @@ import * as z from "zod";
 // ============================================================
 export const ProfileValidation = z.object({
   file: z.custom<File[]>(),
-  name: z.string().min(2, { message: "Name must be at least 2 characters." }),
-  username: z.string().min(2, { message: "Name must be at least 2 characters." }),
+  name: z
+    .string()
+    .trim()
+    .min(2, { message: "Name must be at least 2 characters." })
+    .max(128),
+  username: z
+    .string()
+    .min(2, { message: "Name must be at least 2 characters." }),
   email: z.string().email(),
-  bio: z.string(),
+  bio: z.string().max(500),
 });
 
 // ============================================================
 // POST
 // ============================================================
 export const PostValidation = z.object({
-  caption: z.string().min(5, { message: "Minimum 5 characters." }).max(2200, { message: "Maximum 2,200 caracters" }),
+  caption: z
+    .string()
+    .trim()
+    .min(1, { message: "Write something to share." })
+    .max(2200, { message: "Maximum 2,200 characters." }),
   file: z.custom<File[]>(),
-  location: z.string().min(1, { message: "This field is required" }).max(1000, { message: "Maximum 1000 characters." }),
+  location: z.string().max(120, { message: "Maximum 120 characters." }),
   tags: z.string(),
 });

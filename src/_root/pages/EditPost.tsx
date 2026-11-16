@@ -2,14 +2,15 @@
 
 import { useParams } from "next/navigation";
 
-
 import { Loader } from "@/components/shared";
 import PostForm from "@/components/forms/PostForm";
 import { useGetPostById } from "@/lib/react-query/queries";
+import { useUserContext } from "@/context/AuthContext";
 
 const EditPost = () => {
   const { id } = useParams<{ id: string }>();
-  const { data: post, isLoading } = useGetPostById(id);
+  const { data: post, isLoading, isError } = useGetPostById(id);
+  const { user } = useUserContext();
 
   if (isLoading)
     return (
@@ -17,6 +18,15 @@ const EditPost = () => {
         <Loader />
       </div>
     );
+
+  if (isError || !post)
+    return (
+      <div className="empty-state" role="alert">
+        This post is unavailable.
+      </div>
+    );
+  if (post.creator.$id !== user.id)
+    return <div className="empty-state">You can edit your own posts.</div>;
 
   return (
     <div className="flex flex-1">

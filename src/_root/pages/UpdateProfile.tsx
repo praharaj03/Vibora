@@ -39,10 +39,18 @@ const UpdateProfile = () => {
   });
 
   // Queries
-  const { data: currentUser } = useGetUserById(id || "");
+  const { data: currentUser, isError } = useGetUserById(id || "");
   const { mutateAsync: updateUser, isLoading: isLoadingUpdate } =
     useUpdateUser();
 
+  if (isError)
+    return (
+      <div className="empty-state" role="alert">
+        This profile is unavailable.
+      </div>
+    );
+  if (id !== user.id)
+    return <div className="empty-state">You can edit your own profile.</div>;
   if (!currentUser)
     return (
       <div className="flex-center w-full h-full">

@@ -1,115 +1,74 @@
 "use client";
-
-import { useEffect, useState } from "react";
-import { useInView } from "react-intersection-observer";
-
-import { Input } from "@/components/ui";
+import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Search } from "lucide-react";
 import useDebounce from "@/hooks/useDebounce";
-import { GridPostList, Loader } from "@/components/shared";
 import { useGetPosts, useSearchPosts } from "@/lib/react-query/queries";
-
-export type SearchResultProps = {
-  isSearchFetching: boolean;
-  searchedPosts: any;
-};
-
-const SearchResults = ({ isSearchFetching, searchedPosts }: SearchResultProps) => {
-  if (isSearchFetching) {
-    return <Loader />;
-  } else if (searchedPosts && searchedPosts.documents.length > 0) {
-    return <GridPostList posts={searchedPosts.documents} />;
-  } else {
-    return (
-      <p className="text-light-4 mt-10 text-center w-full">No results found</p>
-    );
-  }
-};
-
-const Explore = () => {
-  const { ref, inView } = useInView();
-  const { data: posts, fetchNextPage, hasNextPage } = useGetPosts();
-
-  const [searchValue, setSearchValue] = useState("");
-  const debouncedSearch = useDebounce(searchValue, 500);
-  const { data: searchedPosts, isFetching: isSearchFetching } = useSearchPosts(debouncedSearch);
-
-  useEffect(() => {
-    if (inView && !searchValue) {
-      fetchNextPage();
-    }
-  }, [inView, searchValue]);
-
-  if (!posts)
-    return (
-      <div className="flex-center w-full h-full">
-        <Loader />
-      </div>
-    );
-
-  const shouldShowSearchResults = searchValue !== "";
-  const shouldShowPosts = !shouldShowSearchResults && 
-    posts.pages.every((item) => item.documents.length === 0);
-
+import { GridPostList, Loader } from "@/components/shared";
+export default function Explore() {
+  const params = useSearchParams(),
+    [search, setSearch] = useState(params.get("q") || ""),
+    debounced = useDebounce(search.trim(), 350),
+    posts = useGetPosts(),
+    results = useSearchPosts(debounced);
+  const searching = !!debounced,
+    loading = searching ? results.isFetching : posts.isLoading,
+    error = searching ? results.isError : posts.isError,
+    documents = searching
+      ? results.data?.documents
+      : posts.data?.pages.flatMap((p) => p.documents);
   return (
-    <div className="explore-container">
-      <div className="explore-inner_container">
-        <h2 className="h3-bold md:h2-bold w-full">Search Posts</h2>
-        <div className="flex gap-1 px-4 w-full rounded-lg bg-dark-4">
-          <img
-            src="/assets/icons/search.svg"
-            width={24}
-            height={24}
-            alt="search"
-          />
-          <Input
-            type="text"
-            placeholder="Search"
-            className="explore-search"
-            value={searchValue}
-            onChange={(e) => {
-              const { value } = e.target;
-              setSearchValue(value);
-            }}
-          />
+    <main className="discovery-page">
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">WANDER A LITTLE</p>
+          <h1>Discover something good.</h1>
+          <p className="muted">A new perspective is just a scroll away.</p>
         </div>
       </div>
-
-      <div className="flex-between w-full max-w-5xl mt-16 mb-7">
-        <h3 className="body-bold md:h3-bold">Popular Today</h3>
-
-        <div className="flex-center gap-3 bg-dark-3 rounded-xl px-4 py-2 cursor-pointer">
-          <p className="small-medium md:base-medium text-light-2">All</p>
-          <img
-            src="/assets/icons/filter.svg"
-            width={20}
-            height={20}
-            alt="filter"
-          />
-        </div>
+      <div className="social-search">
+        <Search size={20} />
+        <label htmlFor="post-search" className="sr-only">
+          Search posts and tags
+        </label>
+        <input
+          id="post-search"
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search moments, interests, and tags..."
+        />
       </div>
-
-      <div className="flex flex-wrap gap-9 w-full max-w-5xl">
-        {shouldShowSearchResults ? (
-          <SearchResults
-            isSearchFetching={isSearchFetching}
-            searchedPosts={searchedPosts}
-          />
-        ) : shouldShowPosts ? (
-          <p className="text-light-4 mt-10 text-center w-full">End of posts</p>
-        ) : (
-          posts.pages.map((item, index) => (
-            <GridPostList key={`page-${index}`} posts={item.documents} />
-          ))
-        )}
-      </div>
-
-      {hasNextPage && !searchValue && (
-        <div ref={ref} className="mt-10">
-          <Loader />
+      <h2 className="section-title">
+        {searching ? `Results for "${debounced}"` : "Fresh from the community"}
+      </h2>
+      {loading ? (
+        <Loader />
+      ) : error ? (
+        <div className="empty-state" role="alert">
+          <p>Couldn&apos;t load posts.</p>
+          <button
+            type="button"
+            onClick={() =>
+              void (searching ? results.refetch() : posts.refetch())
+            }>
+            Try again
+          </button>
         </div>
+      ) : !documents?.length ? (
+        <p className="empty-state">No moments found. Try another interest.</p>
+      ) : (
+        <GridPostList posts={documents} />
+      )}{" "}
+      {!searching && posts.hasNextPage && (
+        <button
+          type="button"
+          className="load-more"
+          disabled={posts.isFetchingNextPage}
+          onClick={() => void posts.fetchNextPage()}>
+          Explore more
+        </button>
       )}
-    </div>
+    </main>
   );
-};
-
-export default Explore;
+}

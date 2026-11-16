@@ -5,6 +5,7 @@ import { dark } from "@clerk/ui/themes";
 
 import Providers from "./providers";
 import "@/globals.css";
+import "@/social.css";
 
 export const metadata: Metadata = {
   title: "Vibora",
@@ -38,7 +39,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             },
           }}>
           <Providers>
-            <main className="flex h-screen">{children}</main>
+            <div className="flex min-h-screen w-full">{children}</div>
           </Providers>
         </ClerkProvider>
       </body>

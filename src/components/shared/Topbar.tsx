@@ -1,44 +1,41 @@
 "use client";
-
 import Link from "next/link";
-
-import { Button } from "../ui/button";
+import { Search, Plus } from "lucide-react";
 import { useUserContext } from "@/context/AuthContext";
-
-const Topbar = () => {
-  const { user, signOut } = useUserContext();
-
+export default function Topbar() {
+  const { user } = useUserContext();
   return (
-    <section className="topbar">
-      <div className="flex-between py-4 px-5">
-        <Link href="/" className="flex gap-3 items-center">
+    <header className="vibora-topbar">
+      <Link href="/" className="mobile-logo">
+        <img
+          src="/assets/images/vibora-logo.svg"
+          alt="Vibora"
+          width={116}
+          height={28}
+        />
+      </Link>
+      <div className="topbar-greeting">
+        A place to be yourself.<span> Welcome to Vibora.</span>
+      </div>
+      <div className="topbar-tools">
+        <Link href="/explore" className="topbar-search">
+          <Search size={17} />
+          <span>Find your next interest</span>
+        </Link>
+        <Link
+          href="/create-post"
+          className="icon-button"
+          aria-label="Create a post">
+          <Plus size={22} />
+        </Link>
+        <Link href={`/profile/${user.id}`} aria-label="Your profile">
           <img
-            src="/assets/images/vibora-logo.svg"
-            alt="Vibora"
-            width={130}
-            height={28}
+            src={user.imageUrl || "/assets/icons/profile-placeholder.svg"}
+            alt=""
+            className="avatar"
           />
         </Link>
-
-        <div className="flex gap-4">
-          <Button
-            variant="ghost"
-            className="shad-button_ghost"
-            aria-label="Log out"
-            onClick={() => void signOut()}>
-            <img src="/assets/icons/logout.svg" alt="logout" />
-          </Button>
-          <Link href={`/profile/${user.id}`} className="flex-center gap-3">
-            <img
-              src={user.imageUrl || "/assets/icons/profile-placeholder.svg"}
-              alt="profile"
-              className="h-8 w-8 rounded-full"
-            />
-          </Link>
-        </div>
       </div>
-    </section>
+    </header>
   );
-};
-
-export default Topbar;
+}

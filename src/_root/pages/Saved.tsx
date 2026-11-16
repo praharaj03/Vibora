@@ -1,43 +1,35 @@
 "use client";
-
-import type { SavedDocument } from "@/types";
-
-import { GridPostList, Loader } from "@/components/shared";
 import { useGetCurrentUser } from "@/lib/react-query/queries";
-
-const Saved = () => {
-  const { data: currentUser } = useGetCurrentUser();
-
-  const savePosts = (currentUser?.save || [])
-    .map((savePost: SavedDocument) => savePost.post)
-    .reverse();
-
+import { GridPostList, Loader } from "@/components/shared";
+export default function Saved() {
+  const profile = useGetCurrentUser();
   return (
-    <div className="saved-container">
-      <div className="flex gap-2 w-full max-w-5xl">
-        <img
-          src="/assets/icons/save.svg"
-          width={36}
-          height={36}
-          alt="edit"
-          className="invert-white"
-        />
-        <h2 className="h3-bold md:h2-bold text-left w-full">Saved Posts</h2>
+    <main className="discovery-page">
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">WORTH KEEPING</p>
+          <h1>Your saved moments.</h1>
+          <p className="muted">
+            A little collection of things you love. Only you can see it.
+          </p>
+        </div>
       </div>
-
-      {!currentUser ? (
+      {profile.isLoading ? (
         <Loader />
+      ) : profile.isError ? (
+        <div className="empty-state" role="alert">
+          <p>Couldn&apos;t load saved posts.</p>
+          <button type="button" onClick={() => void profile.refetch()}>
+            Try again
+          </button>
+        </div>
+      ) : !profile.data?.save.length ? (
+        <p className="empty-state">
+          Tap the bookmark on a post to keep it here.
+        </p>
       ) : (
-        <ul className="w-full flex justify-center max-w-5xl gap-9">
-          {savePosts.length === 0 ? (
-            <p className="text-light-4">No available posts</p>
-          ) : (
-            <GridPostList posts={savePosts} showStats={false} />
-          )}
-        </ul>
+        <GridPostList posts={profile.data.save.map((s) => s.post)} />
       )}
-    </div>
+    </main>
   );
-};
-
-export default Saved;
+}

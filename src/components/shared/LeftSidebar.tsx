@@ -1,88 +1,79 @@
 "use client";
-
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-
-import { INavLink } from "@/types";
-import { sidebarLinks } from "@/constants";
-import { Loader } from "@/components/shared";
-import { Button } from "@/components/ui/button";
+import {
+  Home,
+  Compass,
+  Users,
+  Bookmark,
+  Plus,
+  LogOut,
+  UserRound,
+} from "lucide-react";
 import { useUserContext } from "@/context/AuthContext";
-
-const LeftSidebar = () => {
-  const pathname = usePathname();
-  const { user, isLoading, signOut } = useUserContext();
-
+export default function LeftSidebar() {
+  const pathname = usePathname(),
+    { user, signOut } = useUserContext();
+  const links = [
+    { href: "/", label: "Home", Icon: Home },
+    { href: "/explore", label: "Discover", Icon: Compass },
+    { href: "/all-users", label: "People", Icon: Users },
+    { href: "/saved", label: "Saved", Icon: Bookmark },
+    { href: `/profile/${user.id}`, label: "My profile", Icon: UserRound },
+  ];
   return (
-    <nav className="leftsidebar">
-      <div className="flex flex-col gap-11">
-        <Link href="/" className="flex gap-3 items-center">
-          <img
-            src="/assets/images/vibora-logo.svg"
-            alt="Vibora"
-            width={170}
-            height={36}
-          />
-        </Link>
-
-        {isLoading || !user.email ? (
-          <div className="h-14">
-            <Loader />
-          </div>
-        ) : (
+    <aside className="vibora-sidebar">
+      <Link href="/" className="sidebar-logo">
+        <img
+          src="/assets/images/vibora-logo.svg"
+          alt="Vibora"
+          width={146}
+          height={34}
+        />
+      </Link>
+      <p className="sidebar-label">YOUR SPACE</p>
+      <nav aria-label="Main navigation">
+        {links.map(({ href, label, Icon }) => (
           <Link
-            href={`/profile/${user.id}`}
-            className="flex gap-3 items-center">
-            <img
-              src={user.imageUrl || "/assets/icons/profile-placeholder.svg"}
-              alt="profile"
-              className="h-14 w-14 rounded-full"
-            />
-            <div className="flex flex-col">
-              <p className="body-bold">{user.name}</p>
-              <p className="small-regular text-light-3">@{user.username}</p>
-            </div>
+            key={href}
+            href={href}
+            aria-current={pathname === href ? "page" : undefined}>
+            <Icon size={22} />
+            <span>{label}</span>
+            {pathname === href && <span className="active-dot" />}
           </Link>
-        )}
-
-        <ul className="flex flex-col gap-6">
-          {sidebarLinks.map((link: INavLink) => {
-            const isActive = pathname === link.route;
-
-            return (
-              <li
-                key={link.label}
-                className={`leftsidebar-link group ${
-                  isActive && "bg-primary-500"
-                }`}>
-                <Link
-                  href={link.route}
-                  aria-current={isActive ? "page" : undefined}
-                  className="flex gap-4 items-center p-4">
-                  <img
-                    src={link.imgURL}
-                    alt={link.label}
-                    className={`group-hover:invert-white ${
-                      isActive && "invert-white"
-                    }`}
-                  />
-                  {link.label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        ))}
+      </nav>
+      <Link href="/create-post" className="new-post-button">
+        <Plus size={21} /> Create a post
+      </Link>
+      <div className="sidebar-bottom">
+        <div className="sidebar-quote">
+          <span>
+            Less noise.
+            <br />
+            More connection.
+          </span>
+          <p>Make a little room for your world.</p>
+        </div>
+        <Link href={`/profile/${user.id}`} className="sidebar-profile">
+          <img
+            src={user.imageUrl || "/assets/icons/profile-placeholder.svg"}
+            alt=""
+            className="avatar"
+          />
+          <div>
+            <strong>{user.name}</strong>
+            <p>@{user.username}</p>
+          </div>
+        </Link>
+        <button
+          type="button"
+          className="signout-button"
+          onClick={() => void signOut()}>
+          <LogOut size={17} /> Sign out
+        </button>
       </div>
-
-      <Button
-        variant="ghost"
-        className="shad-button_ghost"
-        onClick={() => void signOut()}>
-        <img src="/assets/icons/logout.svg" alt="logout" />
-        <p className="small-medium lg:base-medium">Logout</p>
-      </Button>
-    </nav>
+    </aside>
   );
-};
-
-export default LeftSidebar;
+}
